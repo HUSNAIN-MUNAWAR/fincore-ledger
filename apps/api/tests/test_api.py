@@ -3,7 +3,9 @@ from sqlalchemy.orm import Session
 
 
 def login(client: TestClient, email: str) -> dict[str, object]:
-    response = client.post("/api/v1/auth/login", json={"email": email, "password": "StrongPassword!123"})
+    response = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "StrongPassword!123"}
+    )
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -18,10 +20,17 @@ def test_login_tenant_isolation_and_idempotency(
     wallet = seeded["customer_wallet"]
     other_wallet = seeded["other_wallet"]
     deposit = create_deposit(
-        db, organization_id=customer_org.id, actor_id=customer.id, wallet_id=wallet.id,  # type: ignore[attr-defined]
-        amount=100_000, currency="PKR", reference="API-FUND"
+        db,
+        organization_id=customer_org.id,
+        actor_id=customer.id,
+        wallet_id=wallet.id,  # type: ignore[attr-defined]
+        amount=100_000,
+        currency="PKR",
+        reference="API-FUND",
     )
-    complete_deposit(db, deposit_id=deposit.id, actor_id=customer.id, authorized_development_confirmation=True)  # type: ignore[attr-defined]
+    complete_deposit(
+        db, deposit_id=deposit.id, actor_id=customer.id, authorized_development_confirmation=True
+    )  # type: ignore[attr-defined]
     db.commit()
     token = login(client, "customer@test.example")
     headers = {"Authorization": f"Bearer {token['access_token']}"}

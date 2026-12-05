@@ -25,17 +25,23 @@ class CurrencyMismatch(DomainError):
 
 class InvalidTransition(DomainError):
     def __init__(self, current: str, target: str) -> None:
-        super().__init__("INVALID_STATE_TRANSITION", f"Cannot transition from {current} to {target}.", 409)
+        super().__init__(
+            "INVALID_STATE_TRANSITION", f"Cannot transition from {current} to {target}.", 409
+        )
 
 
 class IdempotencyConflict(DomainError):
     def __init__(self) -> None:
-        super().__init__("IDEMPOTENCY_CONFLICT", "This key was already used with a different request.", 409)
+        super().__init__(
+            "IDEMPOTENCY_CONFLICT", "This key was already used with a different request.", 409
+        )
 
 
 class RefundExceeded(DomainError):
     def __init__(self) -> None:
-        super().__init__("REFUND_AMOUNT_EXCEEDED", "Refund exceeds the remaining captured amount.", 409)
+        super().__init__(
+            "REFUND_AMOUNT_EXCEEDED", "Refund exceeds the remaining captured amount.", 409
+        )
 
 
 class Forbidden(DomainError):

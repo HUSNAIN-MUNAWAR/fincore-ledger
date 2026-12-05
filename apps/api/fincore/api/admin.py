@@ -261,7 +261,11 @@ def create_adjustment(
         justification=payload.reason,
     )
     db.commit()
-    return {"journal_entry_id": entry.id, "reference": entry.reference, "status": entry.status.value}
+    return {
+        "journal_entry_id": entry.id,
+        "reference": entry.reference,
+        "status": entry.status.value,
+    }
 
 
 @router.get("/compliance-reviews")

@@ -33,7 +33,9 @@ def get_principal(
 ) -> Principal:
     if x_api_key:
         prefix = x_api_key.split(".", 1)[0]
-        api_key = db.scalar(select(ApiKey).where(ApiKey.prefix == prefix, ApiKey.revoked_at.is_(None)))
+        api_key = db.scalar(
+            select(ApiKey).where(ApiKey.prefix == prefix, ApiKey.revoked_at.is_(None))
+        )
         if api_key is None or not constant_time_equal(api_key.key_hash, token_hash(x_api_key)):
             raise Forbidden()
         if api_key.expires_at and api_key.expires_at < datetime.now(UTC):

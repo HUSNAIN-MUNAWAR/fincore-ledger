@@ -65,14 +65,18 @@ def dashboard_summary(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("wallets.read"))],
 ) -> DashboardSummary:
-    wallets = db.scalars(select(Wallet).where(Wallet.organization_id == principal.organization_id)).all()
+    wallets = db.scalars(
+        select(Wallet).where(Wallet.organization_id == principal.organization_id)
+    ).all()
     currency = wallets[0].currency if wallets else "PKR"
     payment_filter = or_(
         Payment.organization_id == principal.organization_id,
         Payment.merchant_organization_id == principal.organization_id,
     )
     payment_count = int(db.scalar(select(func.count(Payment.id)).where(payment_filter)) or 0)
-    payment_volume = int(db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(payment_filter)) or 0)
+    payment_volume = int(
+        db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(payment_filter)) or 0
+    )
     refund_volume = int(
         db.scalar(
             select(func.coalesce(func.sum(Refund.amount), 0))
@@ -83,7 +87,9 @@ def dashboard_summary(
     )
     transfer_count = int(
         db.scalar(
-            select(func.count(Transfer.id)).where(Transfer.organization_id == principal.organization_id)
+            select(func.count(Transfer.id)).where(
+                Transfer.organization_id == principal.organization_id
+            )
         )
         or 0
     )
@@ -186,7 +192,9 @@ def list_reconciliation_runs(
     principal: Annotated[Principal, Depends(require_permission("ledger.read"))],
 ) -> list[ReconciliationRun]:
     return list(
-        db.scalars(select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc()).limit(50)).all()
+        db.scalars(
+            select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc()).limit(50)
+        ).all()
     )
 
 
@@ -564,7 +572,9 @@ def revoke_api_key(
     principal: Annotated[Principal, Depends(require_permission("api_keys.manage"))],
 ) -> None:
     item = db.scalar(
-        select(ApiKey).where(ApiKey.id == key_id, ApiKey.organization_id == principal.organization_id)
+        select(ApiKey).where(
+            ApiKey.id == key_id, ApiKey.organization_id == principal.organization_id
+        )
     )
     if item is None:
         raise NotFound("API key")
@@ -619,7 +629,15 @@ def export_transactions(
         .order_by(Payment.created_at.desc())
     ):
         writer.writerow(
-            ["payment", payment_item.id, payment_item.reference, payment_item.amount, payment_item.currency, payment_item.status.value, payment_item.created_at]
+            [
+                "payment",
+                payment_item.id,
+                payment_item.reference,
+                payment_item.amount,
+                payment_item.currency,
+                payment_item.status.value,
+                payment_item.created_at,
+            ]
         )
     for transfer_item in db.scalars(
         select(Transfer)
@@ -627,7 +645,15 @@ def export_transactions(
         .order_by(Transfer.created_at.desc())
     ):
         writer.writerow(
-            ["transfer", transfer_item.id, transfer_item.reference, transfer_item.amount, transfer_item.currency, transfer_item.status.value, transfer_item.created_at]
+            [
+                "transfer",
+                transfer_item.id,
+                transfer_item.reference,
+                transfer_item.amount,
+                transfer_item.currency,
+                transfer_item.status.value,
+                transfer_item.created_at,
+            ]
         )
     headers = {"Content-Disposition": 'attachment; filename="fincore-transactions.csv"'}
     return Response(output.getvalue(), media_type="text/csv", headers=headers)
@@ -647,12 +673,16 @@ async def provider_webhook(
     try:
         event = provider.verify_webhook(payload, signature)
     except ValueError as exc:
-        raise DomainError("PROVIDER_SIGNATURE_INVALID", "Provider signature is invalid.", 401) from exc
+        raise DomainError(
+            "PROVIDER_SIGNATURE_INVALID", "Provider signature is invalid.", 401
+        ) from exc
     external_event_id = str(event.get("id", ""))
     event_type = str(event.get("event_type", ""))
     resource_id = str(event.get("resource_id", ""))
     if not external_event_id or not event_type or not resource_id:
-        raise DomainError("PROVIDER_EVENT_INVALID", "Provider event is missing required fields.", 400)
+        raise DomainError(
+            "PROVIDER_EVENT_INVALID", "Provider event is missing required fields.", 400
+        )
     payload_hash = hashlib.sha256(payload).hexdigest()
     existing = db.scalar(
         select(ProviderEvent).where(

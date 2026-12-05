@@ -102,14 +102,24 @@ def test_refund_cannot_exceed_capture(db: Session, seeded: dict[str, object]) ->
     fund(db, customer_org.id, customer.id, customer_wallet.id, 100_000)  # type: ignore[attr-defined]
     payment = create_payment(
         db,
-        organization_id=customer_org.id, actor_id=customer.id,  # type: ignore[attr-defined]
-        customer_wallet_id=customer_wallet.id, merchant_wallet_id=merchant_wallet.id,  # type: ignore[attr-defined]
-        amount=50_000, currency="PKR", reference="P", description="", metadata={}
+        organization_id=customer_org.id,
+        actor_id=customer.id,  # type: ignore[attr-defined]
+        customer_wallet_id=customer_wallet.id,
+        merchant_wallet_id=merchant_wallet.id,  # type: ignore[attr-defined]
+        amount=50_000,
+        currency="PKR",
+        reference="P",
+        description="",
+        metadata={},
     )
     with pytest.raises(RefundExceeded):
         create_refund(
-            db, organization_id=merchant_org.id, actor_id=merchant.id,  # type: ignore[attr-defined]
-            payment_id=payment.id, amount=50_001, reason="Too much"
+            db,
+            organization_id=merchant_org.id,
+            actor_id=merchant.id,  # type: ignore[attr-defined]
+            payment_id=payment.id,
+            amount=50_001,
+            reason="Too much",
         )
 
 
@@ -121,16 +131,28 @@ def test_stale_concurrent_debit_cannot_overspend(db: Session, seeded: dict[str, 
     other_wallet = seeded["other_wallet"]
     fund(db, customer_org.id, customer.id, customer_wallet.id, 100_000)  # type: ignore[attr-defined]
     create_transfer(
-        db, organization_id=customer_org.id, actor_id=customer.id,  # type: ignore[attr-defined]
-        sender_wallet_id=customer_wallet.id, receiver_wallet_id=merchant_wallet.id,  # type: ignore[attr-defined]
-        amount=80_000, currency="PKR", reference="A", description=""
+        db,
+        organization_id=customer_org.id,
+        actor_id=customer.id,  # type: ignore[attr-defined]
+        sender_wallet_id=customer_wallet.id,
+        receiver_wallet_id=merchant_wallet.id,  # type: ignore[attr-defined]
+        amount=80_000,
+        currency="PKR",
+        reference="A",
+        description="",
     )
     db.commit()
     with pytest.raises(InsufficientFunds):
         create_transfer(
-            db, organization_id=customer_org.id, actor_id=customer.id,  # type: ignore[attr-defined]
-            sender_wallet_id=customer_wallet.id, receiver_wallet_id=other_wallet.id,  # type: ignore[attr-defined]
-            amount=30_000, currency="PKR", reference="B", description=""
+            db,
+            organization_id=customer_org.id,
+            actor_id=customer.id,  # type: ignore[attr-defined]
+            sender_wallet_id=customer_wallet.id,
+            receiver_wallet_id=other_wallet.id,  # type: ignore[attr-defined]
+            amount=30_000,
+            currency="PKR",
+            reference="B",
+            description="",
         )
 
 
@@ -142,18 +164,29 @@ def test_withdrawal_reservation_and_completion(db: Session, seeded: dict[str, ob
     wallet = seeded["merchant_wallet"]
     fund(db, merchant_org.id, merchant.id, wallet.id, 300_000)  # type: ignore[attr-defined]
     withdrawal = request_withdrawal(
-        db, organization_id=merchant_org.id, actor_id=merchant.id, wallet_id=wallet.id,  # type: ignore[attr-defined]
-        amount=100_000, currency="PKR", destination_masked="•••• 1234", reference="W-1"
+        db,
+        organization_id=merchant_org.id,
+        actor_id=merchant.id,
+        wallet_id=wallet.id,  # type: ignore[attr-defined]
+        amount=100_000,
+        currency="PKR",
+        destination_masked="•••• 1234",
+        reference="W-1",
     )
     assert wallet.available_balance == 200_000  # type: ignore[attr-defined]
     assert wallet.reserved_balance == 100_000  # type: ignore[attr-defined]
     approve_withdrawal(
-        db, withdrawal_id=withdrawal.id, reviewer_id=admin.id,  # type: ignore[attr-defined]
-        reviewer_organization_id=platform.id, note="Reviewed"  # type: ignore[attr-defined]
+        db,
+        withdrawal_id=withdrawal.id,
+        reviewer_id=admin.id,  # type: ignore[attr-defined]
+        reviewer_organization_id=platform.id,
+        note="Reviewed",  # type: ignore[attr-defined]
     )
     complete_withdrawal(
-        db, withdrawal_id=withdrawal.id, actor_id=admin.id,  # type: ignore[attr-defined]
-        authorized_development_confirmation=True
+        db,
+        withdrawal_id=withdrawal.id,
+        actor_id=admin.id,  # type: ignore[attr-defined]
+        authorized_development_confirmation=True,
     )
     db.commit()
     assert wallet.available_balance == 200_000  # type: ignore[attr-defined]
@@ -172,7 +205,9 @@ def test_reconciliation_detects_tampered_cache(db: Session, seeded: dict[str, ob
     assert run.mismatch_count == 1
 
 
-def test_transaction_limit_blocks_oversized_transfer(db: Session, seeded: dict[str, object]) -> None:
+def test_transaction_limit_blocks_oversized_transfer(
+    db: Session, seeded: dict[str, object]
+) -> None:
     from fincore.core.errors import TransactionLimitExceeded
     from fincore.db.models import TransactionLimit
 

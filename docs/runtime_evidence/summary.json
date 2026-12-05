@@ -22,14 +22,14 @@
   "wallet_count": 2,
   "wallets": [
     {
-      "id": "4ded130d-8ff4-44a3-b41b-839b162d9301",
+      "id": "d2c88dce-b11a-4b13-bc7b-545b9193b7b2",
       "currency": "GBP",
       "ledger_balance": 50465,
       "available_balance": 50465,
       "reserved_balance": 0
     },
     {
-      "id": "454a6d0f-ac0d-4939-a48c-42b4113d26a8",
+      "id": "bbcb26e6-e6eb-430c-ae51-ba20eeb1e1ce",
       "currency": "GBP",
       "ledger_balance": 467644,
       "available_balance": 374116,
@@ -52,19 +52,19 @@
   "artifacts": {
     "ledger-runtime-trace.json": {
       "bytes": 7954,
-      "sha256": "2287b083f42c7944d164862328029bcfc51c02f776c637ce1569e00b4bd2705c"
+      "sha256": "d67f49c7652fa026045811009514a32d46c2f4212254f82cbaf0f0e66699f3fb"
     },
     "ledger-runtime-trace.csv": {
       "bytes": 1999,
-      "sha256": "28376d2119cfc48dce8d7bfd26d1f59d08df4d7661866a8b22552073829d3fcb"
+      "sha256": "202f763032bfdfa1fd83e9578e51fb6590940b2b83512ff35eb5fea699a6a674"
     },
     "ledger-runtime-trace.mp4": {
-      "bytes": 326201,
-      "sha256": "4f0f90a1a26edb2209b8ca6c41e24275c6c430ab0e3a409f8d973d57a806fd25"
+      "bytes": 327838,
+      "sha256": "6e7a6472f2f628eae3ffb46b075f4215dda634a42fa00e74e9935bb3e480cda0"
     },
     "ledger-runtime-trace-poster.jpg": {
-      "bytes": 74218,
-      "sha256": "fff99a60681bd87ae561b8e025728da07419db1dd2a4f881f09c74fbdc475b62"
+      "bytes": 74176,
+      "sha256": "a212a6cb8fd743468115771d3b91ad135b3c54333664aa8a4f4c9ac729ef8e14"
     }
   }
 }

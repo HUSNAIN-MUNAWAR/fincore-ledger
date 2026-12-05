@@ -35,7 +35,9 @@ def get_wallet(
     principal: Annotated[Principal, Depends(require_permission("wallets.read"))],
 ) -> Wallet:
     wallet = db.scalar(
-        select(Wallet).where(Wallet.id == wallet_id, Wallet.organization_id == principal.organization_id)
+        select(Wallet).where(
+            Wallet.id == wallet_id, Wallet.organization_id == principal.organization_id
+        )
     )
     if wallet is None:
         raise NotFound("Wallet")

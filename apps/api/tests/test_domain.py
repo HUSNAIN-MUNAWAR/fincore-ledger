@@ -13,7 +13,9 @@ def test_money_requires_integer_minor_units() -> None:
 
 
 def test_fee_calculation_snapshots_round_up_and_cap() -> None:
-    fee = calculate_fee(10_001, fixed_amount=10, percentage_bps=250, minimum_fee=100, maximum_fee=300)
+    fee = calculate_fee(
+        10_001, fixed_amount=10, percentage_bps=250, minimum_fee=100, maximum_fee=300
+    )
     assert fee.calculated_fee == 261
     assert fee.as_dict()["percentage_bps"] == 250
 

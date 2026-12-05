@@ -90,7 +90,9 @@ def _issue_session(
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-def register(payload: RegisterRequest, request: Request, db: Annotated[Session, Depends(get_db)]) -> TokenResponse:
+def register(
+    payload: RegisterRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> TokenResponse:
     existing = db.scalar(select(User).where(User.email == payload.email.lower()))
     if existing:
         raise DomainError("EMAIL_EXISTS", "An account with this email already exists.", 409)
@@ -129,7 +131,9 @@ def register(payload: RegisterRequest, request: Request, db: Annotated[Session, 
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, request: Request, db: Annotated[Session, Depends(get_db)]) -> TokenResponse:
+def login(
+    payload: LoginRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> TokenResponse:
     user = db.scalar(select(User).where(User.email == payload.email.lower()).with_for_update())
     now = datetime.now(UTC)
     if user is None or not verify_password(payload.password, user.password_hash):
@@ -142,24 +146,34 @@ def login(payload: LoginRequest, request: Request, db: Annotated[Session, Depend
     locked_until = user.locked_until
     normalized_lock = None
     if locked_until is not None:
-        normalized_lock = locked_until.replace(tzinfo=UTC) if locked_until.tzinfo is None else locked_until
+        normalized_lock = (
+            locked_until.replace(tzinfo=UTC) if locked_until.tzinfo is None else locked_until
+        )
     if normalized_lock is not None and normalized_lock > now:
         raise DomainError("ACCOUNT_LOCKED", "The account is temporarily locked.", 423)
     if user.status != "active":
         raise Forbidden()
-    membership_query = select(Membership).where(Membership.user_id == user.id, Membership.status == "active")
+    membership_query = select(Membership).where(
+        Membership.user_id == user.id, Membership.status == "active"
+    )
     if payload.organization_id:
-        membership_query = membership_query.where(Membership.organization_id == payload.organization_id)
+        membership_query = membership_query.where(
+            Membership.organization_id == payload.organization_id
+        )
     membership = db.scalar(membership_query)
     if membership is None:
         raise Forbidden()
     user.failed_login_count = 0
     user.locked_until = None
-    return _issue_session(db, user=user, organization_id=membership.organization_id, request=request)
+    return _issue_session(
+        db, user=user, organization_id=membership.organization_id, request=request
+    )
 
 
 @router.post("/refresh", response_model=TokenResponse)
-def refresh(payload: RefreshRequest, request: Request, db: Annotated[Session, Depends(get_db)]) -> TokenResponse:
+def refresh(
+    payload: RefreshRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> TokenResponse:
     session = db.scalar(
         select(RefreshSession)
         .where(RefreshSession.token_hash == token_hash(payload.refresh_token))
@@ -184,7 +198,9 @@ def logout(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(get_principal)],
 ) -> None:
-    session = db.scalar(select(RefreshSession).where(RefreshSession.token_hash == token_hash(payload.refresh_token)))
+    session = db.scalar(
+        select(RefreshSession).where(RefreshSession.token_hash == token_hash(payload.refresh_token))
+    )
     if session and session.user_id == principal.user_id:
         session.revoked_at = datetime.now(UTC)
         db.commit()

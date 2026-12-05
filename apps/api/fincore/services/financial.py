@@ -55,7 +55,9 @@ from fincore.services.outbox import enqueue_event
 
 
 def _platform_organization(db: Session) -> Organization:
-    organization = db.scalar(select(Organization).where(Organization.type == OrganizationType.PLATFORM))
+    organization = db.scalar(
+        select(Organization).where(Organization.type == OrganizationType.PLATFORM)
+    )
     if organization is None:
         raise RuntimeError("Platform organization is not configured")
     return organization
@@ -172,7 +174,11 @@ def create_transfer(
     if sender_wallet_id == receiver_wallet_id:
         raise ValueError("Sender and receiver wallets must differ")
     _enforce_limits(
-        db, organization_id=organization_id, operation_type="transfer", currency=currency, amount=amount
+        db,
+        organization_id=organization_id,
+        operation_type="transfer",
+        currency=currency,
+        amount=amount,
     )
     ordered = sorted([sender_wallet_id, receiver_wallet_id])
     locked = {wallet_id: _lock_wallet(db, wallet_id) for wallet_id in ordered}
@@ -260,7 +266,12 @@ def create_transfer(
         event_type="transfer.completed",
         resource_type="transfer",
         resource_id=transfer.id,
-        data={"id": transfer.id, "amount": amount, "currency": currency, "status": transfer.status.value},
+        data={
+            "id": transfer.id,
+            "amount": amount,
+            "currency": currency,
+            "status": transfer.status.value,
+        },
     )
     db.flush()
     return transfer
@@ -358,7 +369,9 @@ def create_payment(
         ]
         if fee.calculated_fee:
             postings.append(
-                PostingSpec(fee_account.id, PostingDirection.CREDIT, fee.calculated_fee, "Payment fee")
+                PostingSpec(
+                    fee_account.id, PostingDirection.CREDIT, fee.calculated_fee, "Payment fee"
+                )
             )
         post_journal(
             db,
@@ -425,7 +438,9 @@ def capture_payment(
         normal_balance=PostingDirection.CREDIT,
     )
     postings = [
-        PostingSpec(customer_account.id, PostingDirection.DEBIT, payment.amount, "Captured payment"),
+        PostingSpec(
+            customer_account.id, PostingDirection.DEBIT, payment.amount, "Captured payment"
+        ),
         PostingSpec(
             merchant_account.id,
             PostingDirection.CREDIT,
@@ -451,7 +466,11 @@ def capture_payment(
     customer.available_balance += payment.amount
     previous = payment.status.value
     payment.status = PaymentStatus.CAPTURED
-    db.add(PaymentEvent(payment_id=payment.id, previous_status=previous, new_status=payment.status.value))
+    db.add(
+        PaymentEvent(
+            payment_id=payment.id, previous_status=previous, new_status=payment.status.value
+        )
+    )
     record_audit(
         db,
         actor_id=actor_id,
@@ -508,8 +527,12 @@ def create_refund(
         source_type="refund",
         source_id=refund.id,
         postings=[
-            PostingSpec(merchant_account.id, PostingDirection.DEBIT, amount, "Merchant refund debit"),
-            PostingSpec(customer_account.id, PostingDirection.CREDIT, amount, "Customer refund credit"),
+            PostingSpec(
+                merchant_account.id, PostingDirection.DEBIT, amount, "Merchant refund debit"
+            ),
+            PostingSpec(
+                customer_account.id, PostingDirection.CREDIT, amount, "Customer refund credit"
+            ),
         ],
         correlation_id=correlation_id,
     )
@@ -521,7 +544,11 @@ def create_refund(
         if payment.refunded_amount == payment.amount
         else PaymentStatus.PARTIALLY_REFUNDED
     )
-    db.add(PaymentEvent(payment_id=payment.id, previous_status=previous, new_status=payment.status.value))
+    db.add(
+        PaymentEvent(
+            payment_id=payment.id, previous_status=previous, new_status=payment.status.value
+        )
+    )
     record_audit(
         db,
         actor_id=actor_id,
@@ -538,7 +565,12 @@ def create_refund(
         event_type="payment.refunded",
         resource_type="payment",
         resource_id=payment.id,
-        data={"id": payment.id, "refund_id": refund.id, "amount": amount, "status": payment.status.value},
+        data={
+            "id": payment.id,
+            "refund_id": refund.id,
+            "amount": amount,
+            "status": payment.status.value,
+        },
     )
     db.flush()
     return refund
@@ -555,7 +587,11 @@ def create_deposit(
     reference: str,
 ) -> Deposit:
     _enforce_limits(
-        db, organization_id=organization_id, operation_type="deposit", currency=currency, amount=amount
+        db,
+        organization_id=organization_id,
+        operation_type="deposit",
+        currency=currency,
+        amount=amount,
     )
     wallet = _lock_wallet(db, wallet_id)
     _require_active(wallet)
@@ -594,7 +630,11 @@ def create_deposit(
         action="deposit.created",
         resource_type="deposit",
         resource_id=deposit.id,
-        new_values={"amount": amount, "currency": currency, "test_mode": provider.name == "development"},
+        new_values={
+            "amount": amount,
+            "currency": currency,
+            "test_mode": provider.name == "development",
+        },
     )
     db.flush()
     return deposit
@@ -636,11 +676,15 @@ def complete_deposit(
     )
     net = deposit.amount - deposit.fee_amount
     postings = [
-        PostingSpec(clearing.id, PostingDirection.DEBIT, deposit.amount, "Provider funds receivable"),
+        PostingSpec(
+            clearing.id, PostingDirection.DEBIT, deposit.amount, "Provider funds receivable"
+        ),
         PostingSpec(wallet_account.id, PostingDirection.CREDIT, net, "Wallet deposit"),
     ]
     if deposit.fee_amount:
-        postings.append(PostingSpec(fee_account.id, PostingDirection.CREDIT, deposit.fee_amount, "Deposit fee"))
+        postings.append(
+            PostingSpec(fee_account.id, PostingDirection.CREDIT, deposit.fee_amount, "Deposit fee")
+        )
     post_journal(
         db,
         organization_id=deposit.organization_id,
@@ -686,7 +730,11 @@ def request_withdrawal(
     reference: str,
 ) -> Withdrawal:
     _enforce_limits(
-        db, organization_id=organization_id, operation_type="withdrawal", currency=currency, amount=amount
+        db,
+        organization_id=organization_id,
+        operation_type="withdrawal",
+        currency=currency,
+        amount=amount,
     )
     wallet = _lock_wallet(db, wallet_id)
     _require_active(wallet)
@@ -721,7 +769,9 @@ def request_withdrawal(
     )
     db.add(withdrawal)
     db.flush()
-    validate_transition(WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.UNDER_REVIEW.value)
+    validate_transition(
+        WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.UNDER_REVIEW.value
+    )
     withdrawal.status = WithdrawalStatus.UNDER_REVIEW
     record_audit(
         db,
@@ -743,10 +793,14 @@ def approve_withdrawal(
     reviewer_organization_id: str,
     note: str,
 ) -> Withdrawal:
-    withdrawal = db.scalar(select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update())
+    withdrawal = db.scalar(
+        select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update()
+    )
     if withdrawal is None:
         raise NotFound("Withdrawal")
-    validate_transition(WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.APPROVED.value)
+    validate_transition(
+        WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.APPROVED.value
+    )
     withdrawal.status = WithdrawalStatus.APPROVED
     withdrawal.reviewed_by = reviewer_id
     withdrawal.review_note = note
@@ -757,7 +811,9 @@ def approve_withdrawal(
         reference=withdrawal.reference,
         destination=withdrawal.destination_masked,
     )
-    validate_transition(WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.PROCESSING.value)
+    validate_transition(
+        WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.PROCESSING.value
+    )
     withdrawal.status = WithdrawalStatus.PROCESSING
     withdrawal.provider = provider.name
     withdrawal.provider_reference = result.reference
@@ -775,12 +831,20 @@ def approve_withdrawal(
 
 
 def complete_withdrawal(
-    db: Session, *, withdrawal_id: str, actor_id: str | None, authorized_development_confirmation: bool
+    db: Session,
+    *,
+    withdrawal_id: str,
+    actor_id: str | None,
+    authorized_development_confirmation: bool,
 ) -> Withdrawal:
-    withdrawal = db.scalar(select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update())
+    withdrawal = db.scalar(
+        select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update()
+    )
     if withdrawal is None:
         raise NotFound("Withdrawal")
-    validate_transition(WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.COMPLETED.value)
+    validate_transition(
+        WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.COMPLETED.value
+    )
     if withdrawal.provider == "development" and not authorized_development_confirmation:
         raise ValueError("Development payouts require explicit test confirmation")
     wallet = _lock_wallet(db, withdrawal.wallet_id)
@@ -813,7 +877,9 @@ def complete_withdrawal(
     ]
     if withdrawal.fee_amount:
         postings.append(
-            PostingSpec(fee_account.id, PostingDirection.CREDIT, withdrawal.fee_amount, "Withdrawal fee")
+            PostingSpec(
+                fee_account.id, PostingDirection.CREDIT, withdrawal.fee_amount, "Withdrawal fee"
+            )
         )
     post_journal(
         db,
@@ -856,10 +922,14 @@ def reject_withdrawal(
     reviewer_organization_id: str,
     note: str,
 ) -> Withdrawal:
-    withdrawal = db.scalar(select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update())
+    withdrawal = db.scalar(
+        select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update()
+    )
     if withdrawal is None:
         raise NotFound("Withdrawal")
-    validate_transition(WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.REJECTED.value)
+    validate_transition(
+        WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.REJECTED.value
+    )
     wallet = _lock_wallet(db, withdrawal.wallet_id)
     total = withdrawal.amount + withdrawal.fee_amount
     wallet.reserved_balance -= total

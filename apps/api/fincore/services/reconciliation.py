@@ -26,7 +26,10 @@ def run_wallet_reconciliation(db: Session, organization_id: str | None = None) -
     for wallet in wallets:
         account = db.scalar(select(LedgerAccount).where(LedgerAccount.wallet_id == wallet.id))
         actual = account_balance(db, account) if account else 0
-        if actual == wallet.ledger_balance and wallet.available_balance + wallet.reserved_balance == actual:
+        if (
+            actual == wallet.ledger_balance
+            and wallet.available_balance + wallet.reserved_balance == actual
+        ):
             matched += 1
             continue
         mismatches += 1

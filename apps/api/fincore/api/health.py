@@ -32,7 +32,10 @@ def ready(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
 
 @router.get("/metrics")
 def metrics() -> Response:
-    lines = ["# HELP fincore_http_requests_total HTTP requests", "# TYPE fincore_http_requests_total counter"]
+    lines = [
+        "# HELP fincore_http_requests_total HTTP requests",
+        "# TYPE fincore_http_requests_total counter",
+    ]
     for (path, status), count in sorted(REQUEST_COUNT.items()):
         lines.append(f'fincore_http_requests_total{{path="{path}",status="{status}"}} {count}')
     lines.extend(

@@ -104,7 +104,9 @@ def post_journal(
     account_ids = {item.account_id for item in specs}
     accounts = {
         account.id: account
-        for account in db.scalars(select(LedgerAccount).where(LedgerAccount.id.in_(account_ids))).all()
+        for account in db.scalars(
+            select(LedgerAccount).where(LedgerAccount.id.in_(account_ids))
+        ).all()
     }
     if set(accounts) != account_ids:
         raise ValueError("Unknown ledger account")

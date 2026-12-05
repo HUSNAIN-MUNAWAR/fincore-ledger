@@ -72,24 +72,58 @@ def client() -> Generator[TestClient, None, None]:
 def seeded(db: Session) -> dict[str, object]:
     ensure_rbac(db)
     platform = Organization(name="Platform", type=OrganizationType.PLATFORM, default_currency="PKR")
-    customer_org = Organization(name="Customer Org", type=OrganizationType.CUSTOMER, default_currency="PKR")
-    merchant_org = Organization(name="Merchant Org", type=OrganizationType.MERCHANT, default_currency="PKR")
-    other_org = Organization(name="Other Org", type=OrganizationType.CUSTOMER, default_currency="PKR")
+    customer_org = Organization(
+        name="Customer Org", type=OrganizationType.CUSTOMER, default_currency="PKR"
+    )
+    merchant_org = Organization(
+        name="Merchant Org", type=OrganizationType.MERCHANT, default_currency="PKR"
+    )
+    other_org = Organization(
+        name="Other Org", type=OrganizationType.CUSTOMER, default_currency="PKR"
+    )
     db.add_all([platform, customer_org, merchant_org, other_org])
     db.flush()
-    customer = User(email="customer@test.example", full_name="Customer", password_hash=hash_password("StrongPassword!123"))
-    merchant = User(email="merchant@test.example", full_name="Merchant", password_hash=hash_password("StrongPassword!123"))
-    admin = User(email="admin@test.example", full_name="Admin", password_hash=hash_password("StrongPassword!123"))
-    other = User(email="other@test.example", full_name="Other", password_hash=hash_password("StrongPassword!123"))
+    customer = User(
+        email="customer@test.example",
+        full_name="Customer",
+        password_hash=hash_password("StrongPassword!123"),
+    )
+    merchant = User(
+        email="merchant@test.example",
+        full_name="Merchant",
+        password_hash=hash_password("StrongPassword!123"),
+    )
+    admin = User(
+        email="admin@test.example",
+        full_name="Admin",
+        password_hash=hash_password("StrongPassword!123"),
+    )
+    other = User(
+        email="other@test.example",
+        full_name="Other",
+        password_hash=hash_password("StrongPassword!123"),
+    )
     db.add_all([customer, merchant, admin, other])
     db.flush()
     roles = {role.name: role for role in db.scalars(select(Role)).all()}
     db.add_all(
         [
-            Membership(organization_id=customer_org.id, user_id=customer.id, role_id=roles["customer"].id),
-            Membership(organization_id=merchant_org.id, user_id=merchant.id, role_id=roles["merchant_administrator"].id),
-            Membership(organization_id=platform.id, user_id=admin.id, role_id=roles["platform_administrator"].id),
-            Membership(organization_id=other_org.id, user_id=other.id, role_id=roles["customer"].id),
+            Membership(
+                organization_id=customer_org.id, user_id=customer.id, role_id=roles["customer"].id
+            ),
+            Membership(
+                organization_id=merchant_org.id,
+                user_id=merchant.id,
+                role_id=roles["merchant_administrator"].id,
+            ),
+            Membership(
+                organization_id=platform.id,
+                user_id=admin.id,
+                role_id=roles["platform_administrator"].id,
+            ),
+            Membership(
+                organization_id=other_org.id, user_id=other.id, role_id=roles["customer"].id
+            ),
         ]
     )
     customer_wallet = Wallet(organization_id=customer_org.id, currency="PKR")

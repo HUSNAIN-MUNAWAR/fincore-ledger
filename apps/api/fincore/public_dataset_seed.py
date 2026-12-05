@@ -65,7 +65,9 @@ def _load_sample(path: Path) -> dict[str, Any]:
     return payload
 
 
-def _organization(db: Session, *, name: str, type_: OrganizationType, currency: str, email: str | None) -> Organization:
+def _organization(
+    db: Session, *, name: str, type_: OrganizationType, currency: str, email: str | None
+) -> Organization:
     organization = db.scalar(select(Organization).where(Organization.name == name))
     if organization:
         return organization
@@ -86,7 +88,9 @@ def _user(db: Session, *, email: str, full_name: str) -> User:
     user = db.scalar(select(User).where(User.email == email))
     if user:
         return user
-    user = User(email=email, full_name=full_name, password_hash=hash_password(PASSWORD), email_verified=True)
+    user = User(
+        email=email, full_name=full_name, password_hash=hash_password(PASSWORD), email_verified=True
+    )
     db.add(user)
     db.flush()
     return user
@@ -155,7 +159,9 @@ def _fee_rule(
 
 
 def _ensure_webhook(db: Session, *, merchant: Organization, user: User) -> None:
-    exists = db.scalar(select(WebhookEndpoint).where(WebhookEndpoint.organization_id == merchant.id))
+    exists = db.scalar(
+        select(WebhookEndpoint).where(WebhookEndpoint.organization_id == merchant.id)
+    )
     if exists:
         return
     secret = generate_signing_secret()
@@ -171,7 +177,9 @@ def _ensure_webhook(db: Session, *, merchant: Organization, user: User) -> None:
     )
 
 
-def seed_public_dataset(db: Session, sample_path: Path = DEFAULT_SAMPLE_PATH) -> PublicDatasetSeedSummary:
+def seed_public_dataset(
+    db: Session, sample_path: Path = DEFAULT_SAMPLE_PATH
+) -> PublicDatasetSeedSummary:
     payload = _load_sample(sample_path)
     currency = payload["payments"][0]["currency"]
     ensure_rbac(db)
@@ -201,14 +209,20 @@ def seed_public_dataset(db: Session, sample_path: Path = DEFAULT_SAMPLE_PATH) ->
         "admin": _user(db, email="admin@fincore.example", full_name="Platform Admin"),
         "ops": _user(db, email="ops@fincore.example", full_name="Operations Reviewer"),
         "merchant": _user(db, email="merchant@fincore.example", full_name="UCI Retail Merchant"),
-        "customer": _user(db, email="customer@fincore.example", full_name="Public Dataset Customer"),
+        "customer": _user(
+            db, email="customer@fincore.example", full_name="Public Dataset Customer"
+        ),
     }
     _membership(db, organization=platform, user=users["admin"], role_name="platform_administrator")
     _membership(db, organization=platform, user=users["ops"], role_name="operations_manager")
-    _membership(db, organization=merchant_org, user=users["merchant"], role_name="merchant_administrator")
+    _membership(
+        db, organization=merchant_org, user=users["merchant"], role_name="merchant_administrator"
+    )
     _membership(db, organization=customer_org, user=users["customer"], role_name="customer")
 
-    _fee_rule(db, operation_type="merchant_payment", currency=currency, percentage_bps=250, minimum_fee=25)
+    _fee_rule(
+        db, operation_type="merchant_payment", currency=currency, percentage_bps=250, minimum_fee=25
+    )
     _fee_rule(db, operation_type="transfer", currency=currency, fixed_amount=10)
     _fee_rule(db, operation_type="withdrawal", currency=currency, fixed_amount=50)
     _fee_rule(db, operation_type="deposit", currency=currency)
@@ -219,7 +233,9 @@ def seed_public_dataset(db: Session, sample_path: Path = DEFAULT_SAMPLE_PATH) ->
 
     total_payments = sum(int(record["amount_minor"]) for record in payload["payments"])
     funding_reference = "UCI-CUSTOMER-FUNDING"
-    if not db.scalar(select(Payment).where(Payment.reference == payload["payments"][0]["payment_reference"])):
+    if not db.scalar(
+        select(Payment).where(Payment.reference == payload["payments"][0]["payment_reference"])
+    ):
         deposit = create_deposit(
             db,
             organization_id=customer_org.id,
@@ -265,7 +281,9 @@ def seed_public_dataset(db: Session, sample_path: Path = DEFAULT_SAMPLE_PATH) ->
 
     refunds_created = 0
     for refund_record in payload.get("refunds", []):
-        payment = db.scalar(select(Payment).where(Payment.reference == refund_record["payment_reference"]))
+        payment = db.scalar(
+            select(Payment).where(Payment.reference == refund_record["payment_reference"])
+        )
         if payment is None:
             continue
         already_refunded = db.scalar(select(Refund).where(Refund.payment_id == payment.id))
@@ -318,9 +336,13 @@ def main() -> None:
     print(f"Payments created: {summary.payments_created}")
     print(f"Refunds created: {summary.refunds_created}")
     print(f"Withdrawals created: {summary.withdrawals_created}")
-    print(f"Reconciliation: {summary.reconciliation_matched} matched, {summary.reconciliation_mismatches} mismatches")
+    print(
+        f"Reconciliation: {summary.reconciliation_matched} matched, {summary.reconciliation_mismatches} mismatches"
+    )
     print(f"Password for all development accounts: {PASSWORD}")
-    print("Accounts: admin@fincore.example, ops@fincore.example, merchant@fincore.example, customer@fincore.example")
+    print(
+        "Accounts: admin@fincore.example, ops@fincore.example, merchant@fincore.example, customer@fincore.example"
+    )
 
 
 if __name__ == "__main__":

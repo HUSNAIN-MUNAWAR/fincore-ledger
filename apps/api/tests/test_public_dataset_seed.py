@@ -19,10 +19,16 @@ def test_public_dataset_seed_creates_dataset_backed_workflow(db: Session) -> Non
 
     payments = db.scalars(select(Payment).where(Payment.reference.startswith("UCI-"))).all()
     refunds = db.scalars(select(Refund)).all()
-    journals = db.scalars(select(JournalEntry).where(JournalEntry.reference.startswith("UCI-"))).all()
-    organizations = db.scalars(select(Organization).where(Organization.name.startswith("UCI Online Retail"))).all()
+    journals = db.scalars(
+        select(JournalEntry).where(JournalEntry.reference.startswith("UCI-"))
+    ).all()
+    organizations = db.scalars(
+        select(Organization).where(Organization.name.startswith("UCI Online Retail"))
+    ).all()
     webhook = db.scalar(select(WebhookEndpoint))
-    reconciliation = db.scalar(select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc()))
+    reconciliation = db.scalar(
+        select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc())
+    )
 
     assert Path(summary.sample_path).exists()
     assert summary.payments_created == len(payments)

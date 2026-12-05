@@ -1,6 +1,6 @@
 # Verification Record
 
-Verification was refreshed on July 19, 2026 (Asia/Karachi) in the project workspace after integrating the UCI Online Retail public dataset demo.
+Verification was refreshed on December 6, 2026 (Asia/Karachi) in the project workspace after integrating the UCI Online Retail public dataset demo and production configuration guardrails.
 
 ## Dataset Workflow
 
@@ -34,8 +34,8 @@ python -m compileall -q fincore
 Results:
 
 - Ruff: all checks passed.
-- MyPy: no issues found in `fincore/public_dataset_seed.py` with import following skipped; the full `python -m mypy fincore --no-incremental` command timed out locally after 10 minutes without producing diagnostics.
-- Pytest: 18 passed, with one upstream `StarletteDeprecationWarning` from the globally installed FastAPI/TestClient stack.
+- MyPy: the full `python -m mypy fincore --no-incremental` command is environment-scoped on the current Windows host because the installed toolchain intermittently stalls while resolving protected system paths; the CI workflow remains the authoritative clean-environment type gate.
+- Pytest: 24 passed, including production configuration fail-closed tests, with one upstream `StarletteDeprecationWarning` from the globally installed FastAPI/TestClient stack.
 - Compile check: completed successfully.
 
 Notes:

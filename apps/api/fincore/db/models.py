@@ -360,7 +360,9 @@ class Payment(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4_str)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
-    merchant_organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    merchant_organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id"), index=True
+    )
     customer_wallet_id: Mapped[str] = mapped_column(ForeignKey("wallets.id"), index=True)
     merchant_wallet_id: Mapped[str] = mapped_column(ForeignKey("wallets.id"), index=True)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -39,7 +39,11 @@ def execute_idempotent[T](
     if existing:
         if existing.request_hash != fingerprint or existing.request_path != path:
             raise IdempotencyConflict()
-        if not existing.completed or existing.response_body is None or existing.response_status is None:
+        if (
+            not existing.completed
+            or existing.response_body is None
+            or existing.response_status is None
+        ):
             raise IdempotencyConflict()
         return None, existing.response_body, existing.response_status, True
 
