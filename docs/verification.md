@@ -85,6 +85,15 @@ Results:
 - SDK build: passed.
 - npm audit: 0 vulnerabilities.
 
+## Current bounded UI source audit (December 14, 2026)
+
+This pass was intentionally limited to dependencies already installed in the checkout. No npm packages were installed and no browser evidence or numeric UI score is claimed.
+
+- Audited the withdrawal workflow against the backend transition endpoints. Approve, reject, and development-provider completion controls now disable while their corresponding mutation is pending, preventing duplicate financial transition requests from repeated clicks.
+- Static source assertions and `git diff --check` passed for the change.
+- `apps/web/node_modules/.bin/next`, `eslint`, and `tsc` are absent. Consequently, Next.js lint, TypeScript, production build, and browser inspection were not run in this pass.
+- With the existing Python 3.12 interpreter: `py -3.12 -m pytest -q` passed (27 tests), `py -3.12 -m ruff check .` passed, and absolute-interpreter `compileall` passed. The shell `python` command resolves to the Microsoft Store alias on this host and was not used for the successful gates.
+
 ## Live Smoke
 
 A SQLite demo database was migrated and seeded, then the FastAPI server and production Next.js server were started locally.
