@@ -3,7 +3,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fincore.core.errors import InsufficientFunds, RefundExceeded
-from fincore.db.models import JournalEntry, PaymentStatus, Wallet
+from fincore.db.models import (
+    JournalEntry,
+    LedgerAccount,
+    PaymentStatus,
+    ReconciliationItem,
+    Wallet,
+)
 from fincore.services.financial import (
     approve_withdrawal,
     complete_deposit,
@@ -203,6 +209,26 @@ def test_reconciliation_detects_tampered_cache(db: Session, seeded: dict[str, ob
     db.commit()
     run = run_wallet_reconciliation(db)
     assert run.mismatch_count == 1
+
+
+def test_reconciliation_detects_missing_wallet_account(
+    db: Session, seeded: dict[str, object]
+) -> None:
+    wallet = seeded["customer_wallet"]
+    account = db.scalar(
+        select(LedgerAccount).where(LedgerAccount.wallet_id == wallet.id)  # type: ignore[attr-defined]
+    )
+    assert account is not None
+    db.delete(account)
+    db.commit()
+
+    run = run_wallet_reconciliation(db)
+
+    assert run.mismatch_count == 1
+    item = db.scalar(
+        select(ReconciliationItem).where(ReconciliationItem.run_id == run.id)
+    )
+    assert item is not None and item.item_type == "wallet_account_missing"
 
 
 def test_transaction_limit_blocks_oversized_transfer(

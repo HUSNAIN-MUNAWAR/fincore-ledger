@@ -291,7 +291,7 @@ def seed_public_dataset(
             continue
         create_refund(
             db,
-            organization_id=customer_org.id,
+            organization_id=merchant_org.id,
             actor_id=users["merchant"].id,
             payment_id=payment.id,
             amount=int(refund_record["amount_minor"]),

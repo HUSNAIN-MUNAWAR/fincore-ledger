@@ -25,7 +25,22 @@ def run_wallet_reconciliation(db: Session, organization_id: str | None = None) -
     mismatches = 0
     for wallet in wallets:
         account = db.scalar(select(LedgerAccount).where(LedgerAccount.wallet_id == wallet.id))
-        actual = account_balance(db, account) if account else 0
+        if account is None:
+            mismatches += 1
+            db.add(
+                ReconciliationItem(
+                    run_id=run.id,
+                    organization_id=wallet.organization_id,
+                    item_type="wallet_account_missing",
+                    resource_type="wallet",
+                    resource_id=wallet.id,
+                    expected_amount=wallet.ledger_balance,
+                    actual_amount=None,
+                    currency=wallet.currency,
+                )
+            )
+            continue
+        actual = account_balance(db, account)
         if (
             actual == wallet.ledger_balance
             and wallet.available_balance + wallet.reserved_balance == actual

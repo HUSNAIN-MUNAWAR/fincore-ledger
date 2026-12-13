@@ -307,6 +307,8 @@ def create_payment(
     _require_active(merchant_wallet)
     if customer_wallet.organization_id != organization_id:
         raise NotFound("Customer wallet")
+    if customer_wallet.id == merchant_wallet.id:
+        raise ValueError("Customer and merchant wallets must differ")
     if customer_wallet.currency != currency or merchant_wallet.currency != currency:
         raise CurrencyMismatch()
     if customer_wallet.available_balance < amount:
@@ -344,6 +346,7 @@ def create_payment(
     if target == PaymentStatus.AUTHORIZED:
         customer_wallet.available_balance -= amount
         customer_wallet.reserved_balance += amount
+        customer_wallet.version += 1
         payment.status = target
     else:
         customer_account = ensure_wallet_account(db, customer_wallet)
@@ -420,6 +423,8 @@ def capture_payment(
     payment = db.scalar(select(Payment).where(Payment.id == payment_id).with_for_update())
     if payment is None:
         raise NotFound("Payment")
+    if organization_id not in {payment.organization_id, payment.merchant_organization_id}:
+        raise NotFound("Payment")
     validate_transition(PAYMENT_TRANSITIONS, payment.status.value, PaymentStatus.CAPTURED.value)
     customer = _lock_wallet(db, payment.customer_wallet_id)
     merchant = _lock_wallet(db, payment.merchant_wallet_id)
@@ -454,7 +459,7 @@ def capture_payment(
         )
     post_journal(
         db,
-        organization_id=organization_id,
+        organization_id=payment.organization_id,
         reference=payment.reference,
         description=payment.description or "Capture authorized payment",
         currency=payment.currency,
@@ -494,6 +499,8 @@ def create_refund(
 ) -> Refund:
     payment = db.scalar(select(Payment).where(Payment.id == payment_id).with_for_update())
     if payment is None:
+        raise NotFound("Payment")
+    if organization_id != payment.merchant_organization_id:
         raise NotFound("Payment")
     if payment.status not in {PaymentStatus.CAPTURED, PaymentStatus.PARTIALLY_REFUNDED}:
         raise ValueError("Payment is not refundable")
@@ -646,9 +653,12 @@ def complete_deposit(
     deposit_id: str,
     actor_id: str | None,
     authorized_development_confirmation: bool = False,
+    provider_name: str | None = None,
 ) -> Deposit:
     deposit = db.scalar(select(Deposit).where(Deposit.id == deposit_id).with_for_update())
     if deposit is None:
+        raise NotFound("Deposit")
+    if provider_name is not None and deposit.provider != provider_name:
         raise NotFound("Deposit")
     validate_transition(DEPOSIT_TRANSITIONS, deposit.status.value, DepositStatus.COMPLETED.value)
     if deposit.provider == "development" and not authorized_development_confirmation:
@@ -836,11 +846,14 @@ def complete_withdrawal(
     withdrawal_id: str,
     actor_id: str | None,
     authorized_development_confirmation: bool,
+    provider_name: str | None = None,
 ) -> Withdrawal:
     withdrawal = db.scalar(
         select(Withdrawal).where(Withdrawal.id == withdrawal_id).with_for_update()
     )
     if withdrawal is None:
+        raise NotFound("Withdrawal")
+    if provider_name is not None and withdrawal.provider != provider_name:
         raise NotFound("Withdrawal")
     validate_transition(
         WITHDRAWAL_TRANSITIONS, withdrawal.status.value, WithdrawalStatus.COMPLETED.value

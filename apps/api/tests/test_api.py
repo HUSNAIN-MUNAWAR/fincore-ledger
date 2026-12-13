@@ -157,6 +157,63 @@ def test_api_end_to_end_customer_payment_and_operations_payout(
     assert reconciliation.json()["mismatch_count"] == 0
 
 
+def test_capture_is_tenant_scoped_and_idempotent(
+    client: TestClient, db: Session, seeded: dict[str, object]
+) -> None:
+    from fincore.services.financial import complete_deposit, create_deposit, create_payment
+
+    customer_org = seeded["customer_org"]
+    customer = seeded["customer"]
+    customer_wallet = seeded["customer_wallet"]
+    merchant_wallet = seeded["merchant_wallet"]
+    payment_fund = create_deposit(
+        db,
+        organization_id=customer_org.id,  # type: ignore[attr-defined]
+        actor_id=customer.id,  # type: ignore[attr-defined]
+        wallet_id=customer_wallet.id,  # type: ignore[attr-defined]
+        amount=100_000,
+        currency="PKR",
+        reference="CAPTURE-FUND",
+    )
+    complete_deposit(
+        db,
+        deposit_id=payment_fund.id,
+        actor_id=customer.id,  # type: ignore[attr-defined]
+        authorized_development_confirmation=True,
+    )
+    payment = create_payment(
+        db,
+        organization_id=customer_org.id,  # type: ignore[attr-defined]
+        actor_id=customer.id,  # type: ignore[attr-defined]
+        customer_wallet_id=customer_wallet.id,  # type: ignore[attr-defined]
+        merchant_wallet_id=merchant_wallet.id,  # type: ignore[attr-defined]
+        amount=10_000,
+        currency="PKR",
+        reference="MANUAL-CAPTURE",
+        description="",
+        metadata={},
+        capture_method="manual",
+    )
+    db.commit()
+
+    other_token = login(client, "other@test.example")
+    other_headers = {"Authorization": f"Bearer {other_token['access_token']}"}
+    forbidden = client.post(
+        f"/api/v1/payments/{payment.id}/capture",
+        headers=other_headers | {"Idempotency-Key": "capture-other-0001"},
+    )
+    assert forbidden.status_code == 404
+
+    customer_token = login(client, "customer@test.example")
+    customer_headers = {"Authorization": f"Bearer {customer_token['access_token']}"}
+    capture_headers = customer_headers | {"Idempotency-Key": "capture-customer-0001"}
+    first = client.post(f"/api/v1/payments/{payment.id}/capture", headers=capture_headers)
+    second = client.post(f"/api/v1/payments/{payment.id}/capture", headers=capture_headers)
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["id"] == second.json()["id"] == payment.id
+
+
 def test_api_key_rotation_and_scoped_authentication(
     client: TestClient, db: Session, seeded: dict[str, object]
 ) -> None:

@@ -159,17 +159,30 @@ def get_payment(
 @router.post("/payments/{payment_id}/capture", response_model=PaymentView)
 def capture(
     payment_id: str,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("payments.create"))],
-) -> Payment:
-    item = capture_payment(
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128)],
+) -> dict[str, Any]:
+    def operation() -> tuple[Payment, dict[str, Any], int]:
+        item = capture_payment(
+            db,
+            payment_id=payment_id,
+            actor_id=principal.user_id,
+            organization_id=principal.organization_id,
+        )
+        return item, _json(item, PaymentView), 200
+
+    _, response, _, _ = execute_idempotent(
         db,
-        payment_id=payment_id,
-        actor_id=principal.user_id,
         organization_id=principal.organization_id,
+        user_id=principal.user_id,
+        key=idempotency_key,
+        path=str(request.url.path),
+        payload={"payment_id": payment_id},
+        operation=operation,
     )
-    db.commit()
-    return item
+    return response
 
 
 @router.post("/payments/{payment_id}/refunds", response_model=RefundView, status_code=201)

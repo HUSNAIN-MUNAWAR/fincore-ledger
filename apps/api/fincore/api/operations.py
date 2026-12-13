@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from fincore.api.deps import Principal, require_permission
@@ -33,6 +34,8 @@ from fincore.db.models import (
     ApiKey,
     AuditLog,
     JournalEntry,
+    Organization,
+    OrganizationType,
     Payment,
     ProviderEvent,
     ReconciliationItem,
@@ -58,6 +61,15 @@ from fincore.services.ledger import journal_is_balanced
 from fincore.services.reconciliation import run_wallet_reconciliation
 
 router = APIRouter(tags=["Operations and administration"])
+
+
+def _is_platform_principal(db: Session, principal: Principal) -> bool:
+    return (
+        db.scalar(
+            select(Organization.type).where(Organization.id == principal.organization_id)
+        )
+        == OrganizationType.PLATFORM
+    )
 
 
 @router.get("/dashboard/summary", response_model=DashboardSummary)
@@ -140,6 +152,8 @@ def list_journals(
         query = query.where(JournalEntry.source_type == source_type)
     if reference:
         query = query.where(JournalEntry.reference.ilike(f"%{reference}%"))
+    if not _is_platform_principal(db, principal):
+        query = query.where(JournalEntry.organization_id == principal.organization_id)
     journals = db.scalars(query).unique().all()
     result: list[dict[str, Any]] = []
     for journal in journals:
@@ -155,11 +169,14 @@ def get_journal(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("ledger.read"))],
 ) -> dict[str, Any]:
-    journal = db.scalar(
+    journal_query = (
         select(JournalEntry)
         .options(selectinload(JournalEntry.postings))
         .where(JournalEntry.id == journal_id)
     )
+    if not _is_platform_principal(db, principal):
+        journal_query = journal_query.where(JournalEntry.organization_id == principal.organization_id)
+    journal = db.scalar(journal_query)
     if journal is None:
         raise NotFound("Journal entry")
     value = JournalView.model_validate(journal).model_dump(mode="json")
@@ -172,7 +189,9 @@ def reconciliation_run(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("reconciliation.manage"))],
 ) -> ReconciliationRun:
-    run = run_wallet_reconciliation(db)
+    run = run_wallet_reconciliation(
+        db, None if _is_platform_principal(db, principal) else principal.organization_id
+    )
     record_audit(
         db,
         actor_id=principal.user_id,
@@ -191,11 +210,10 @@ def list_reconciliation_runs(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("ledger.read"))],
 ) -> list[ReconciliationRun]:
-    return list(
-        db.scalars(
-            select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc()).limit(50)
-        ).all()
-    )
+    query = select(ReconciliationRun).order_by(ReconciliationRun.started_at.desc()).limit(50)
+    if not _is_platform_principal(db, principal):
+        query = query.where(ReconciliationRun.organization_id == principal.organization_id)
+    return list(db.scalars(query).all())
 
 
 @router.get("/reconciliation/items")
@@ -203,9 +221,10 @@ def list_reconciliation_items(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("ledger.read"))],
 ) -> list[dict[str, Any]]:
-    items = db.scalars(
-        select(ReconciliationItem).order_by(ReconciliationItem.created_at.desc()).limit(200)
-    ).all()
+    query = select(ReconciliationItem).order_by(ReconciliationItem.created_at.desc()).limit(200)
+    if not _is_platform_principal(db, principal):
+        query = query.where(ReconciliationItem.organization_id == principal.organization_id)
+    items = db.scalars(query).all()
     return [
         {
             "id": item.id,
@@ -701,13 +720,30 @@ async def provider_webhook(
         payload_hash=payload_hash,
     )
     db.add(stored)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(
+            select(ProviderEvent).where(
+                ProviderEvent.provider == provider_name,
+                ProviderEvent.external_event_id == external_event_id,
+            )
+        )
+        if existing is None:
+            raise
+        if existing.payload_hash != payload_hash:
+            raise DomainError(
+                "PROVIDER_REPLAY_CONFLICT", "Provider event ID was reused.", 409
+            ) from None
+        return {"status": "already_processed", "event_id": existing.id}
     if event_type == "deposit.completed":
         complete_deposit(
             db,
             deposit_id=resource_id,
             actor_id=None,
             authorized_development_confirmation=provider_name == "development",
+            provider_name=provider_name,
         )
     elif event_type == "withdrawal.completed":
         complete_withdrawal(
@@ -715,6 +751,7 @@ async def provider_webhook(
             withdrawal_id=resource_id,
             actor_id=None,
             authorized_development_confirmation=provider_name == "development",
+            provider_name=provider_name,
         )
     else:
         raise DomainError("PROVIDER_EVENT_UNSUPPORTED", "Provider event type is unsupported.", 400)

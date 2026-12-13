@@ -19,6 +19,13 @@ def request_fingerprint(payload: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _is_expired(record: IdempotencyRecord, now: datetime) -> bool:
+    expires_at = record.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return expires_at <= now
+
+
 def execute_idempotent[T](
     db: Session,
     *,
@@ -30,22 +37,27 @@ def execute_idempotent[T](
     operation: Callable[[], tuple[T, dict[str, Any], int]],
 ) -> tuple[T | None, dict[str, Any], int, bool]:
     fingerprint = request_fingerprint(payload)
+    now = datetime.now(UTC)
     existing = db.scalar(
         select(IdempotencyRecord).where(
             IdempotencyRecord.organization_id == organization_id,
             IdempotencyRecord.key == key,
-        )
+        ).with_for_update()
     )
     if existing:
-        if existing.request_hash != fingerprint or existing.request_path != path:
-            raise IdempotencyConflict()
-        if (
-            not existing.completed
-            or existing.response_body is None
-            or existing.response_status is None
-        ):
-            raise IdempotencyConflict()
-        return None, existing.response_body, existing.response_status, True
+        if _is_expired(existing, now):
+            db.delete(existing)
+            db.flush()
+        else:
+            if existing.request_hash != fingerprint or existing.request_path != path:
+                raise IdempotencyConflict()
+            if (
+                not existing.completed
+                or existing.response_body is None
+                or existing.response_status is None
+            ):
+                raise IdempotencyConflict()
+            return None, existing.response_body, existing.response_status, True
 
     record = IdempotencyRecord(
         organization_id=organization_id,
@@ -64,9 +76,14 @@ def execute_idempotent[T](
             select(IdempotencyRecord).where(
                 IdempotencyRecord.organization_id == organization_id,
                 IdempotencyRecord.key == key,
-            )
+            ).with_for_update()
         )
-        if winner is None or winner.request_hash != fingerprint or not winner.completed:
+        if (
+            winner is None
+            or _is_expired(winner, now)
+            or winner.request_hash != fingerprint
+            or not winner.completed
+        ):
             raise IdempotencyConflict() from None
         return None, winner.response_body or {}, winner.response_status or 200, True
 

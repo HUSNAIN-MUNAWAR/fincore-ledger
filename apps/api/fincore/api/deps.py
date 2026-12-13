@@ -57,10 +57,13 @@ def get_principal(
     user = db.get(User, str(payload["sub"]))
     if user is None or user.status != "active":
         raise Forbidden()
+    permissions = membership_permissions(db, user.id, str(payload["org"]))
+    if not permissions:
+        raise Forbidden()
     return Principal(
         user_id=str(payload["sub"]),
         organization_id=str(payload["org"]),
-        permissions=frozenset(str(item) for item in payload.get("permissions", [])),
+        permissions=frozenset(permissions),
     )
 
 
