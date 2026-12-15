@@ -1,4 +1,6 @@
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 
@@ -155,6 +157,80 @@ def test_api_end_to_end_customer_payment_and_operations_payout(
     reconciliation = client.post("/api/v1/reconciliation/runs", headers=admin_headers)
     assert reconciliation.status_code == 201
     assert reconciliation.json()["mismatch_count"] == 0
+
+
+def test_development_withdrawal_confirmation_requires_development_provider(
+    client: TestClient,
+    db: Session,
+    seeded: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from fincore.db.models import Withdrawal, WithdrawalStatus
+    from fincore.services.financial import (
+        approve_withdrawal,
+        complete_deposit,
+        create_deposit,
+        request_withdrawal,
+    )
+
+    merchant_org = seeded["merchant_org"]
+    merchant = seeded["merchant"]
+    admin = seeded["admin"]
+    platform = seeded["platform"]
+    wallet = seeded["merchant_wallet"]
+    deposit = create_deposit(
+        db,
+        organization_id=merchant_org.id,  # type: ignore[attr-defined]
+        actor_id=merchant.id,  # type: ignore[attr-defined]
+        wallet_id=wallet.id,  # type: ignore[attr-defined]
+        amount=100_000,
+        currency="PKR",
+        reference="DEV-CONFIRM-FUND",
+    )
+    complete_deposit(
+        db,
+        deposit_id=deposit.id,
+        actor_id=merchant.id,  # type: ignore[attr-defined]
+        authorized_development_confirmation=True,
+    )
+    withdrawal = request_withdrawal(
+        db,
+        organization_id=merchant_org.id,  # type: ignore[attr-defined]
+        actor_id=merchant.id,  # type: ignore[attr-defined]
+        wallet_id=wallet.id,  # type: ignore[attr-defined]
+        amount=10_000,
+        currency="PKR",
+        destination_masked="Bank •••• 1221",
+        reference="DEV-CONFIRM-PAYOUT",
+    )
+    approve_withdrawal(
+        db,
+        withdrawal_id=withdrawal.id,
+        reviewer_id=admin.id,  # type: ignore[attr-defined]
+        reviewer_organization_id=platform.id,  # type: ignore[attr-defined]
+        note="Operations review",
+    )
+    db.commit()
+    reserved_before = wallet.reserved_balance  # type: ignore[attr-defined]
+    monkeypatch.setattr(
+        "fincore.api.operations.get_settings",
+        lambda: SimpleNamespace(provider_mode="stripe"),
+    )
+
+    admin_token = login(client, "admin@test.example")
+    response = client.post(
+        f"/api/v1/development/withdrawals/{withdrawal.id}/confirm",
+        headers={"Authorization": f"Bearer {admin_token['access_token']}"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+    db.expire_all()
+    unchanged = db.scalar(select(Withdrawal).where(Withdrawal.id == withdrawal.id))
+    assert unchanged is not None and unchanged.status == WithdrawalStatus.PROCESSING
+    assert wallet.reserved_balance == reserved_before  # type: ignore[attr-defined]
 
 
 def test_capture_is_tenant_scoped_and_idempotent(

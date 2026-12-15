@@ -27,8 +27,9 @@ from fincore.api.schemas import (
     WithdrawalDecision,
     WithdrawalView,
 )
+from fincore.core.config import get_settings
 from fincore.core.crypto import encrypt_secret
-from fincore.core.errors import DomainError, NotFound
+from fincore.core.errors import DomainError, Forbidden, NotFound
 from fincore.core.security import generate_signing_secret, new_api_key, token_hash
 from fincore.db.models import (
     ApiKey,
@@ -65,11 +66,15 @@ router = APIRouter(tags=["Operations and administration"])
 
 def _is_platform_principal(db: Session, principal: Principal) -> bool:
     return (
-        db.scalar(
-            select(Organization.type).where(Organization.id == principal.organization_id)
-        )
+        db.scalar(select(Organization.type).where(Organization.id == principal.organization_id))
         == OrganizationType.PLATFORM
     )
+
+
+def _require_development_provider() -> None:
+    """Keep test-provider completion routes unavailable in real deployments."""
+    if get_settings().provider_mode.lower() != "development":
+        raise Forbidden()
 
 
 @router.get("/dashboard/summary", response_model=DashboardSummary)
@@ -175,7 +180,9 @@ def get_journal(
         .where(JournalEntry.id == journal_id)
     )
     if not _is_platform_principal(db, principal):
-        journal_query = journal_query.where(JournalEntry.organization_id == principal.organization_id)
+        journal_query = journal_query.where(
+            JournalEntry.organization_id == principal.organization_id
+        )
     journal = db.scalar(journal_query)
     if journal is None:
         raise NotFound("Journal entry")
@@ -285,6 +292,7 @@ def confirm_development_deposit(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("wallets.manage"))],
 ) -> dict[str, str]:
+    _require_development_provider()
     item = complete_deposit(
         db,
         deposit_id=deposit_id,
@@ -301,6 +309,7 @@ def confirm_development_withdrawal(
     db: Annotated[Session, Depends(get_db)],
     principal: Annotated[Principal, Depends(require_permission("withdrawals.review"))],
 ) -> dict[str, str]:
+    _require_development_provider()
     item = complete_withdrawal(
         db,
         withdrawal_id=withdrawal_id,
