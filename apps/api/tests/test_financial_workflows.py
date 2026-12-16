@@ -225,9 +225,7 @@ def test_reconciliation_detects_missing_wallet_account(
     run = run_wallet_reconciliation(db)
 
     assert run.mismatch_count == 1
-    item = db.scalar(
-        select(ReconciliationItem).where(ReconciliationItem.run_id == run.id)
-    )
+    item = db.scalar(select(ReconciliationItem).where(ReconciliationItem.run_id == run.id))
     assert item is not None and item.item_type == "wallet_account_missing"
 
 

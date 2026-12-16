@@ -39,10 +39,12 @@ def execute_idempotent[T](
     fingerprint = request_fingerprint(payload)
     now = datetime.now(UTC)
     existing = db.scalar(
-        select(IdempotencyRecord).where(
+        select(IdempotencyRecord)
+        .where(
             IdempotencyRecord.organization_id == organization_id,
             IdempotencyRecord.key == key,
-        ).with_for_update()
+        )
+        .with_for_update()
     )
     if existing:
         if _is_expired(existing, now):
@@ -73,10 +75,12 @@ def execute_idempotent[T](
     except IntegrityError:
         db.rollback()
         winner = db.scalar(
-            select(IdempotencyRecord).where(
+            select(IdempotencyRecord)
+            .where(
                 IdempotencyRecord.organization_id == organization_id,
                 IdempotencyRecord.key == key,
-            ).with_for_update()
+            )
+            .with_for_update()
         )
         if (
             winner is None
